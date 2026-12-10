@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<preferences xmlns="http://www.demandware.com/xml/impex/preferences/2007-03-31">
+    <custom-preferences>
+        <all-instances>
+            <preference preference-id="kount360Enabled">false</preference>
+            <preference preference-id="kount360Environment">SANDBOX</preference>
+            <preference preference-id="kount360FailOpen">false</preference>
+            <preference preference-id="kount360WebhooksEnabled">false</preference>
+            <preference preference-id="kount360WebhookGracePeriod">300</preference>
+            <preference preference-id="kount360LogPayloads">false</preference>
+        </all-instances>
+    </custom-preferences>
+</preferences>

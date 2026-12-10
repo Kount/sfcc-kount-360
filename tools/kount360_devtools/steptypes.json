@@ -1,0 +1,14 @@
+{
+    "step-types": {
+        "script-module-step": [
+            {
+                "@type-id": "custom.Kount360Dev.DumpOrders",
+                "description": "Dev only: write recent orders and their Kount fields to Impex/src/kount360dev/orders-SITE.json",
+                "module": "kount360_devtools/cartridge/scripts/jobs/dumpOrders.js",
+                "function": "execute",
+                "transactional": false,
+                "parameters": { "parameters": [] }
+            }
+        ]
+    }
+}

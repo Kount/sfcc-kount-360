@@ -1,0 +1,15 @@
+{
+    "name": "sfcc-kount-360",
+    "version": "1.0.0",
+    "description": "Salesforce B2C Commerce (SFRA) cartridge for Kount 360 Payments Fraud",
+    "license": "UNLICENSED",
+    "private": true,
+    "repository": "github:Kount/sfcc-kount-360",
+    "engines": {
+        "node": ">=18"
+    },
+    "scripts": {
+        "test": "node --test test/unit/*.test.js",
+        "release:zip": "scripts/build-release.sh"
+    }
+}

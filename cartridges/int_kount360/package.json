@@ -1,0 +1,5 @@
+{
+    "name": "int_kount360",
+    "hooks": "./cartridge/scripts/hooks.json",
+    "caches": "./caches.json"
+}

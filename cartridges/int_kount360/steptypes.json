@@ -1,0 +1,36 @@
+{
+    "step-types": {
+        "script-module-step": [
+            {
+                "@type-id": "custom.Kount360PF.ProcessWebhookQueue",
+                "description": "Process queued Kount 360 webhook events",
+                "module": "int_kount360/cartridge/scripts/jobs/processWebhookQueue.js",
+                "function": "execute",
+                "transactional": false,
+                "parameters": {
+                    "parameter": [
+                        {
+                            "@name": "MaxAttempts",
+                            "@type": "long",
+                            "@required": false,
+                            "description": "Failed attempts after which a queued event is skipped (default 10)",
+                            "default-value": "10"
+                        }
+                    ]
+                },
+                "status-codes": {
+                    "status": [
+                        {
+                            "@code": "OK",
+                            "description": "All queued events processed"
+                        },
+                        {
+                            "@code": "PARTIAL",
+                            "description": "Some events failed and stay queued"
+                        }
+                    ]
+                }
+            }
+        ]
+    }
+}
