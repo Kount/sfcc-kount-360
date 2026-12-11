@@ -1,0 +1,11 @@
+<iscomment>Kount 360 device data collector. Rendered by app.template.afterFooter on checkout pages only.</iscomment>
+<div class="kaxsdc" data-event="load" style="display:none"></div>
+<script src="${pdict.kount360Ddc.scriptUrl}"></script>
+<script>
+    (function () {
+        if (window.ka && typeof window.ka.ClientSDK === 'function') {
+            var client = new window.ka.ClientSDK();
+            client.autoLoadEvents();
+        }
+    }());
+</script>

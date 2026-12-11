@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jobs xmlns="http://www.demandware.com/xml/impex/jobs/2015-07-01">
+    <job job-id="Kount360Dev-DumpOrders-RefArch">
+        <description>Dev only: dump recent orders with Kount fields</description>
+        <parameters/>
+        <flow>
+            <context site-id="RefArch"/>
+            <step step-id="dump" type="custom.Kount360Dev.DumpOrders" enforce-restart="false">
+                <description/>
+                <parameters/>
+            </step>
+        </flow>
+        <rules/>
+        <triggers>
+            <run-once enabled="false">
+                <date>2026-01-01Z</date>
+                <time>00:00:00.000Z</time>
+            </run-once>
+        </triggers>
+    </job>
+</jobs>

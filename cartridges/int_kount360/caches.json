@@ -1,0 +1,8 @@
+{
+    "caches": [
+        {
+            "id": "kount360PaymentsFraud",
+            "expireAfterSeconds": 3600
+        }
+    ]
+}

@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata xmlns="http://www.demandware.com/xml/impex/metadata/2006-10-31">
+    <type-extension type-id="SitePreferences">
+        <custom-attribute-definitions>
+            <attribute-definition attribute-id="kount360Enabled">
+                <display-name xml:lang="x-default">Enable Payments Fraud</display-name>
+                <description xml:lang="x-default">Send orders to Kount 360 Payments Fraud</description>
+                <type>boolean</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <default-value>false</default-value>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360Environment">
+                <display-name xml:lang="x-default">Environment</display-name>
+                <description xml:lang="x-default">SANDBOX uses login-uat.equifax.com, api-sandbox.kount.com and tst.kaptcha.com. PRODUCTION uses login.equifax.com, api.kount.com and ssl.kaptcha.com.</description>
+                <type>enum-of-string</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <value-definitions>
+                    <value-definition default="true">
+                        <display xml:lang="x-default">Sandbox</display>
+                        <value>SANDBOX</value>
+                    </value-definition>
+                    <value-definition>
+                        <display xml:lang="x-default">Production</display>
+                        <value>PRODUCTION</value>
+                    </value-definition>
+                </value-definitions>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360ClientId">
+                <display-name xml:lang="x-default">Client ID</display-name>
+                <description xml:lang="x-default">Kount 360 client ID, used by the device data collector</description>
+                <type>string</type>
+                <localizable-flag>false</localizable-flag>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360APIKey">
+                <display-name xml:lang="x-default">API Key</display-name>
+                <description xml:lang="x-default">API key from the Kount 360 portal (Admin > API Keys)</description>
+                <type>password</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360Channel">
+                <display-name xml:lang="x-default">Channel</display-name>
+                <description xml:lang="x-default">Orders API channel. Leave empty to use the site ID</description>
+                <type>string</type>
+                <localizable-flag>false</localizable-flag>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360FailOpen">
+                <display-name xml:lang="x-default">Place Orders When Kount 360 Is Unavailable</display-name>
+                <description xml:lang="x-default">On: orders are placed normally if Kount 360 cannot be reached. Off: they are placed flagged for review (confirmation status Not Confirmed).</description>
+                <type>boolean</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <default-value>false</default-value>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360WebhooksEnabled">
+                <display-name xml:lang="x-default">Enable Webhooks</display-name>
+                <description xml:lang="x-default">Accept Kount 360 webhooks at Kount360-Webhook and queue them for the processing job</description>
+                <type>boolean</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <default-value>false</default-value>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360WebhookPublicKey">
+                <display-name xml:lang="x-default">Webhook Public Key</display-name>
+                <description xml:lang="x-default">Public key from the Kount 360 portal, used to verify webhook signatures</description>
+                <type>password</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360WebhookGracePeriod">
+                <display-name xml:lang="x-default">Webhook Grace Period (seconds)</display-name>
+                <description xml:lang="x-default">Maximum age of an accepted webhook</description>
+                <type>double</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <default-value>300</default-value>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360HoldExportOnReview">
+                <display-name xml:lang="x-default">Hold Export of Orders in Review</display-name>
+                <description xml:lang="x-default">On: orders placed for review (Kount 360 REVIEW, or Kount 360 unavailable while fail-closed) stay Not Exported until Kount 360 approves them. Off: SFRA default, every placed order is Ready for export.</description>
+                <type>boolean</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <default-value>true</default-value>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360LogPayloads">
+                <display-name xml:lang="x-default">Log Request and Response Bodies</display-name>
+                <description xml:lang="x-default">Troubleshooting only. Writes Orders API request and response bodies to the kount360 log at INFO. Names, phone numbers and card data are masked; order number, email, IP and address stay visible. Keep off in production.</description>
+                <type>boolean</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <default-value>false</default-value>
+            </attribute-definition>
+        </custom-attribute-definitions>
+        <group-definitions>
+            <attribute-group group-id="Payments Fraud in Kount 360">
+                <display-name xml:lang="x-default">Payments Fraud in Kount 360 Configurations</display-name>
+                <attribute attribute-id="kount360Enabled"/>
+                <attribute attribute-id="kount360Environment"/>
+                <attribute attribute-id="kount360ClientId"/>
+                <attribute attribute-id="kount360APIKey"/>
+                <attribute attribute-id="kount360Channel"/>
+                <attribute attribute-id="kount360FailOpen"/>
+                <attribute attribute-id="kount360WebhooksEnabled"/>
+                <attribute attribute-id="kount360WebhookPublicKey"/>
+                <attribute attribute-id="kount360WebhookGracePeriod"/>
+                <attribute attribute-id="kount360HoldExportOnReview"/>
+                <attribute attribute-id="kount360LogPayloads"/>
+            </attribute-group>
+        </group-definitions>
+    </type-extension>
+
+    <type-extension type-id="Order">
+        <custom-attribute-definitions>
+            <attribute-definition attribute-id="kount360OrderId">
+                <display-name xml:lang="x-default">Kount 360 Order ID</display-name>
+                <type>string</type>
+                <localizable-flag>false</localizable-flag>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360Decision">
+                <display-name xml:lang="x-default">Kount 360 Decision</display-name>
+                <type>string</type>
+                <localizable-flag>false</localizable-flag>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360Status">
+                <display-name xml:lang="x-default">Kount 360 Status</display-name>
+                <type>string</type>
+                <localizable-flag>false</localizable-flag>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360Omniscore">
+                <display-name xml:lang="x-default">Kount 360 Omniscore</display-name>
+                <type>double</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360ReasonCode">
+                <display-name xml:lang="x-default">Kount 360 Reason Code</display-name>
+                <type>string</type>
+                <localizable-flag>false</localizable-flag>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360PolicyNames">
+                <display-name xml:lang="x-default">Kount 360 Policies Executed</display-name>
+                <type>string</type>
+                <localizable-flag>false</localizable-flag>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360DeviceSessionId">
+                <display-name xml:lang="x-default">Kount 360 Device Session ID</display-name>
+                <type>string</type>
+                <localizable-flag>false</localizable-flag>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360DeviceId">
+                <display-name xml:lang="x-default">Kount 360 Device ID</display-name>
+                <type>string</type>
+                <localizable-flag>false</localizable-flag>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <min-length>0</min-length>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360WebhookEventIds">
+                <display-name xml:lang="x-default">Kount 360 Webhook Event IDs</display-name>
+                <description xml:lang="x-default">Last webhook event IDs applied to this order, used to ignore redelivered events</description>
+                <type>text</type>
+                <localizable-flag>false</localizable-flag>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+            </attribute-definition>
+            <attribute-definition attribute-id="kount360LastEventDate">
+                <display-name xml:lang="x-default">Kount 360 Last Webhook Event Date</display-name>
+                <description xml:lang="x-default">eventDate of the last applied webhook event; older events are skipped</description>
+                <type>datetime</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+            </attribute-definition>
+        </custom-attribute-definitions>
+        <group-definitions>
+            <attribute-group group-id="Kount360">
+                <display-name xml:lang="x-default">Kount 360</display-name>
+                <attribute attribute-id="kount360OrderId"/>
+                <attribute attribute-id="kount360Decision"/>
+                <attribute attribute-id="kount360Status"/>
+                <attribute attribute-id="kount360Omniscore"/>
+                <attribute attribute-id="kount360ReasonCode"/>
+                <attribute attribute-id="kount360PolicyNames"/>
+                <attribute attribute-id="kount360DeviceSessionId"/>
+                <attribute attribute-id="kount360DeviceId"/>
+                <attribute attribute-id="kount360WebhookEventIds"/>
+                <attribute attribute-id="kount360LastEventDate"/>
+            </attribute-group>
+        </group-definitions>
+    </type-extension>
+</metadata>

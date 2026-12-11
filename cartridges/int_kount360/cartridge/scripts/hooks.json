@@ -1,0 +1,16 @@
+{
+    "hooks": [
+        {
+            "name": "app.post.auth",
+            "script": "./hooks/kount360CheckoutHooks"
+        },
+        {
+            "name": "app.fraud.detection",
+            "script": "./hooks/kount360CheckoutHooks"
+        },
+        {
+            "name": "app.template.afterFooter",
+            "script": "./hooks/kount360TemplateHooks"
+        }
+    ]
+}
