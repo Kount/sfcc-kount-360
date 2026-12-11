@@ -28,14 +28,16 @@ Instructions for AI agents and developers. Merchant install docs are in [README.
   SFCC_HOST=zzgw-001
   SFCC_REALM=zzgw
   K360_CLIENT_ID=903594720695281
+  K360_API_KEY=<Kount 360 TPA-Sandbox API key>
   ```
+
+  `K360_API_KEY` is the Kount 360 sandbox key. It lives only in this local file, never in the repo (the repo is public). `set-preferences.sh ... kount360APIKey=@keychain` and the e2e suite read it from here first.
 
 - Secrets live in the macOS Keychain, never in files or the repo:
 
   | Keychain item | Used for |
   |---|---|
   | service `sfcc-api-client`, account = `SFCC_CLIENT_ID` | API client secret (or env `SFCC_CLIENT_SECRET`) |
-  | service `kount360-api-key`, account = `K360_CLIENT_ID` | Kount 360 sandbox API key (optional; or env `K360_API_KEY`) |
 
   Add one with `security add-generic-password -s <service> -a <account> -w` (it prompts for the value).
 - The real Kount 360 webhook public key (base64) in `~/.config/sfcc-kount-360/kount360-webhook-public-key.b64`. The e2e suite restores it after its webhook tests. It is a public key, but keep it out of the repo anyway.

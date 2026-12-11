@@ -11,13 +11,13 @@ related: [AGENTS.md, docs/FEATURES.md, CHANGELOG.md]
 
 ## Needs you (blocking)
 
-- [ ] **Kount 360 sandbox API key into the Keychain.** It is not there (only `sfcc-api-client` and `sfcc-otp` exist). The key in the SFCC export is encrypted, so it cannot be copied from zzgw-001. Get it from the Kount 360 portal (TPA-Sandbox, Admin > API Keys), then
+- [ ] **Kount 360 sandbox API key in `~/.config/sfcc-kount-360/env` as `K360_API_KEY=...`** (not the Keychain, not the repo). It is not there (only `sfcc-api-client` and `sfcc-otp` exist). The key in the SFCC export is encrypted, so it cannot be copied from zzgw-001. Get it from the Kount 360 portal (TPA-Sandbox, Admin > API Keys), then
   `security add-generic-password -s kount360-api-key -a 903594720695281 -w`
   Without it `provision-store.sh --configure` and `new-store.sh` cannot make a store that gets real decisions, and the e2e suite skips the Kount 360 read-back checks.
-- [ ] **OCAPI/WebDAV access for the new API client `9721603c...` on zzgw-001.** It has the sandbox role but gets 403 on OCAPI and 401 on WebDAV for zzgw-001, so it cannot deploy or test there. The ODS API cannot change settings of an existing sandbox (405), and an OCAPI settings import did not take effect. In Business Manager on zzgw-001: Administration > Site Development > Open Commerce API Settings (Data, Global) and Administration > Organization > WebDAV Client Permissions, add a client entry with `scripts/permissions/*.json` and client ID `9721603c-8517-4a55-8e0e-55ea1ec88af1`. Until then the old client `c6096235...` works: `SFCC_CLIENT_ID=c6096235-cfa2-48e3-aadb-6b07b98fa2a4 scripts/...`.
+- [ ] **WebDAV for client `9721603c...` on zzgw-001 still returns 401** (OCAPI works since 2026-12-11). Check the entry is under Administration > Organization > WebDAV Client Permissions and saved. Original note: It has the sandbox role but gets 403 on OCAPI and 401 on WebDAV for zzgw-001, so it cannot deploy or test there. The ODS API cannot change settings of an existing sandbox (405), and an OCAPI settings import did not take effect. In Business Manager on zzgw-001: Administration > Site Development > Open Commerce API Settings (Data, Global) and Administration > Organization > WebDAV Client Permissions, add a client entry with `scripts/permissions/*.json` and client ID `9721603c-8517-4a55-8e0e-55ea1ec88af1`. Until then the old client `c6096235...` works: `SFCC_CLIENT_ID=c6096235-cfa2-48e3-aadb-6b07b98fa2a4 scripts/...`.
 - [ ] **Custom Log Settings on new sandboxes.** A fresh store logs WARN and above only; `TestLogs` needs `kount360` at INFO (Administration > Operations > Custom Log Settings). No import or API found for it yet. Do it by hand on each new store, or find an API.
 - [ ] **Review and merge PR #1** https://github.com/Kount/sfcc-kount-360/pull/1 (2 commits).
-- [ ] **zzgw-004** was created by the other session (`create 48`, expires 2026-12-12 22:31 UTC). Keep or `FORCE=1 scripts/sandbox.sh delete zzgw-004`.
+- [x] **zzgw-004** deleted 2026-12-11. Was created by the other session (`create 48`, expires 2026-12-12 22:31 UTC). Keep or `FORCE=1 scripts/sandbox.sh delete zzgw-004`.
 
 ## Release 1.0.0 (after merge)
 
