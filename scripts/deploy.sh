@@ -48,7 +48,13 @@ webdav MKCOL "/Cartridges/$version" -o /dev/null
 for d in "${dirs[@]}"; do
     webdav DELETE "/Cartridges/$version/$(basename "$d")" -o /dev/null
 done
-code=$(webdav PUT "/Cartridges/$version/bundle.zip" -o /dev/null -w '%{http_code}' -T "$work/bundle.zip")
+# a sandbox that has just started (or is busy) can answer 5xx for a while; retry
+for attempt in 1 2 3 4 5; do
+    code=$(webdav PUT "/Cartridges/$version/bundle.zip" -o /dev/null -w '%{http_code}' -T "$work/bundle.zip")
+    [ "$code" -lt 300 ] && break
+    log "upload attempt $attempt: HTTP $code, retrying in $((attempt * 20))s"
+    sleep $((attempt * 20))
+done
 [ "$code" -lt 300 ] || die "upload failed: HTTP $code"
 code=$(webdav POST "/Cartridges/$version/bundle.zip" -o /dev/null -w '%{http_code}' -d method=UNZIP)
 [ "$code" -lt 300 ] || die "unzip failed: HTTP $code"
@@ -56,12 +62,18 @@ webdav DELETE "/Cartridges/$version/bundle.zip" -o /dev/null
 log "uploaded $(wc -c < "$work/bundle.zip" | tr -d ' ') bytes"
 
 if [ $activate -eq 1 ]; then
-    other="$(ocapi GET /code_versions | python3 -c 'import json,sys;v=sys.argv[1];print(next((c["id"] for c in json.load(sys.stdin)["data"] if c["id"]!=v),""))' "$version")"
-    if [ -n "$other" ]; then
-        # activating another version first forces SFCC to reload hooks, caches and step types
-        ocapi PATCH "/code_versions/$other" '{"active":true}' > /dev/null || die "could not activate $other"
+    active="$(ocapi GET /code_versions | python3 -c 'import json,sys;print(next((c["id"] for c in json.load(sys.stdin)["data"] if c.get("active")),""))')"
+    if [ "$active" = "$version" ]; then
+        # re-activating the same version needs a bounce through another one so SFCC
+        # reloads hooks, caches and step types
+        other="$(ocapi GET /code_versions | python3 -c 'import json,sys;v=sys.argv[1];print(next((c["id"] for c in json.load(sys.stdin)["data"] if c["id"]!=v),""))' "$version")"
+        if [ -n "$other" ]; then
+            ocapi PATCH "/code_versions/$other" '{"active":true}' > /dev/null || die "could not activate $other"
+        else
+            log "WARN: $version is the only code version; it cannot be re-activated, hooks.json changes need a new code version"
+        fi
     fi
     ocapi PATCH "/code_versions/$version" '{"active":true}' > /dev/null || die "could not activate $version"
-    log "activated $version"
+    log "activated $version (was ${active:-none})"
 fi
 log "done"

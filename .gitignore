@@ -8,3 +8,4 @@ test/e2e/.env
 test/e2e/results/
 *.pem
 logs/
+__pycache__/

@@ -10,6 +10,7 @@ package e2e
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -164,6 +165,7 @@ type expect struct {
 	kount360     string // kount360Status; "" means the attribute must be empty
 	kountOrder   bool   // kount360OrderId must be set
 	device       bool   // kount360DeviceId must be set
+	export       string // export status (EXPORTREADY, NOTEXPORTED); "" = not checked
 }
 
 func checkOrder(t *testing.T, name string, o Order, ok bool, want expect) {
@@ -181,6 +183,9 @@ func checkOrder(t *testing.T, name string, o Order, ok bool, want expect) {
 	}
 	if got := o.str("kount360Status"); got != want.kount360 {
 		t.Errorf("%s: order %s kount360Status=%q, want %q (notes: %v)", name, o.OrderNo, got, want.kount360, o.Notes)
+	}
+	if want.export != "" && o.ExportStatus != want.export {
+		t.Errorf("%s: order %s export=%s, want %s", name, o.OrderNo, o.ExportStatus, want.export)
 	}
 	if want.kountOrder && o.str("kount360OrderId") == "" {
 		t.Errorf("%s: order %s has no kount360OrderId", name, o.OrderNo)
@@ -219,9 +224,9 @@ func TestCheckoutDecisions(t *testing.T) {
 		ddc    bool
 		want   expect
 	}{
-		{"approve", "approve", cfg.DDC, expect{"NEW", "CONFIRMED", "APPROVED", true, cfg.DDC}},
-		{"review", "review", false, expect{"NEW", "NOTCONFIRMED", "REVIEW", true, false}},
-		{"decline", "decline", false, expect{"FAILED", "", "DECLINED", true, false}},
+		{"approve", "approve", cfg.DDC, expect{"NEW", "CONFIRMED", "APPROVED", true, cfg.DDC, "EXPORTREADY"}},
+		{"review", "review", false, expect{"NEW", "NOTCONFIRMED", "REVIEW", true, false, "NOTEXPORTED"}},
+		{"decline", "decline", false, expect{"FAILED", "", "DECLINED", true, false, ""}},
 	}
 	results := map[string]CheckoutResult{}
 	for _, c := range cases {
@@ -242,6 +247,8 @@ func TestCheckoutDecisions(t *testing.T) {
 		case "decline":
 			if !res.Error || !strings.Contains(res.RedirectURL+res.ErrorMessage, "kount360") {
 				t.Errorf("decline: PlaceOrder should fail with the kount360 error code, got error=%t message=%q redirect=%q", res.Error, res.ErrorMessage, res.RedirectURL)
+			} else {
+				checkDeclinePage(t, res.RedirectURL)
 			}
 		default:
 			if res.Error || res.OrderID == "" {
@@ -258,6 +265,24 @@ func TestCheckoutDecisions(t *testing.T) {
 			remember("decision-"+c.name, o.OrderNo)
 			checkKount(t, c.name, o)
 		}
+	}
+}
+
+// checkDeclinePage: the shopper sees the cartridge's message, not a missing resource key.
+func checkDeclinePage(t *testing.T, redirect string) {
+	t.Helper()
+	resp, err := http.Get(cfg.my() + redirect)
+	if err != nil {
+		t.Errorf("decline page: %v", err)
+		return
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if !strings.Contains(string(body), "We could not complete your order") {
+		dump(t, "decline page", body)
+		t.Errorf("decline page does not show message.error.kount360 (see run log)")
+	} else {
+		logf(t, "decline page shows the kount360 message")
 	}
 }
 
@@ -309,10 +334,10 @@ func TestOutage(t *testing.T) {
 
 	all := orders(t)
 	o, ok := all[closed.Email]
-	checkOrder(t, "fail-closed", o, ok, expect{"NEW", "NOTCONFIRMED", "ERROR", false, false})
+	checkOrder(t, "fail-closed", o, ok, expect{"NEW", "NOTCONFIRMED", "ERROR", false, false, "NOTEXPORTED"})
 	remember("outage-closed", o.OrderNo)
 	o, ok = all[open.Email]
-	checkOrder(t, "fail-open", o, ok, expect{"NEW", "CONFIRMED", "ERROR", false, false})
+	checkOrder(t, "fail-open", o, ok, expect{"NEW", "CONFIRMED", "ERROR", false, false, "EXPORTREADY"})
 	remember("outage-open", o.OrderNo)
 }
 
@@ -334,7 +359,7 @@ func TestDisabled(t *testing.T) {
 		t.Errorf("disabled: order should be placed even with a decline email, got %q", res.ErrorMessage)
 	}
 	o, ok := orders(t)[res.Email]
-	checkOrder(t, "disabled", o, ok, expect{"NEW", "CONFIRMED", "", false, false})
+	checkOrder(t, "disabled", o, ok, expect{"NEW", "CONFIRMED", "", false, false, "EXPORTREADY"})
 }
 
 // TestWebhooks: signed Order.StatusChange events, rejections, the queue job,
@@ -413,19 +438,19 @@ func TestWebhooks(t *testing.T) {
 	all = orders(t)
 	got := func(name string) (Order, bool) { o, ok := all[emails[name]]; return o, ok }
 	o, ok := got("r-to-a")
-	checkOrder(t, "review->approve (+redelivered, +out-of-order decline)", o, ok, expect{"NEW", "CONFIRMED", "APPROVED", true, false})
+	checkOrder(t, "review->approve (+redelivered, +out-of-order decline)", o, ok, expect{"NEW", "CONFIRMED", "APPROVED", true, false, "EXPORTREADY"})
 	if n := countNotes(o, "Status change"); n != 1 {
 		t.Errorf("review->approve: %d status-change notes, want 1 (redelivered event applied again?) notes=%v", n, o.Notes)
 	}
 	remember("wh-r-to-a", o.OrderNo)
 	o, ok = got("r-to-d")
-	checkOrder(t, "review->decline", o, ok, expect{"CANCELLED", "", "DECLINED", true, false})
+	checkOrder(t, "review->decline", o, ok, expect{"CANCELLED", "", "DECLINED", true, false, ""})
 	o, ok = got("a-to-d")
-	checkOrder(t, "approve->decline", o, ok, expect{"CANCELLED", "", "DECLINED", true, false})
+	checkOrder(t, "approve->decline", o, ok, expect{"CANCELLED", "", "DECLINED", true, false, ""})
 	o, ok = got("hold")
-	checkOrder(t, "approve->hold", o, ok, expect{"NEW", "NOTCONFIRMED", "REVIEW", true, false})
+	checkOrder(t, "approve->hold", o, ok, expect{"NEW", "NOTCONFIRMED", "REVIEW", true, false, "NOTEXPORTED"})
 	o, ok = got("off")
-	checkOrder(t, "webhooks off", o, ok, expect{"NEW", "CONFIRMED", "APPROVED", true, false})
+	checkOrder(t, "webhooks off", o, ok, expect{"NEW", "CONFIRMED", "APPROVED", true, false, "EXPORTREADY"})
 }
 
 func countNotes(o Order, text string) int {
@@ -449,6 +474,7 @@ func TestLogs(t *testing.T) {
 		{"device data collector", []string{"event=ddc.rendered"}},
 		{"approve result", []string{"event=checkout.result", "orderNo=" + placedOrder("decision-approve"), "decision=APPROVE"}},
 		{"review result", []string{"event=checkout.result", "orderNo=" + placedOrder("decision-review"), "decision=REVIEW"}},
+		{"review export held", []string{"event=checkout.export-held", "orderNo=" + placedOrder("decision-review")}},
 		{"outage", []string{"event=checkout.kount-unavailable", "orderNo=" + placedOrder("outage-closed")}},
 		{"orders call failed", []string{"event=orders.failed"}},
 		{"webhook bad signature", []string{"event=webhook.rejected", "reason=bad-signature"}},

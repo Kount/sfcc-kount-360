@@ -83,6 +83,14 @@
                 <externally-managed-flag>false</externally-managed-flag>
                 <default-value>300</default-value>
             </attribute-definition>
+            <attribute-definition attribute-id="kount360HoldExportOnReview">
+                <display-name xml:lang="x-default">Hold Export of Orders in Review</display-name>
+                <description xml:lang="x-default">On: orders placed for review (Kount 360 REVIEW, or Kount 360 unavailable while fail-closed) stay Not Exported until Kount 360 approves them. Off: SFRA default, every placed order is Ready for export.</description>
+                <type>boolean</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <default-value>true</default-value>
+            </attribute-definition>
             <attribute-definition attribute-id="kount360LogPayloads">
                 <display-name xml:lang="x-default">Log Request and Response Bodies</display-name>
                 <description xml:lang="x-default">Troubleshooting only. Writes Orders API request and response bodies to the kount360 log at INFO. Names, phone numbers and card data are masked; order number, email, IP and address stay visible. Keep off in production.</description>
@@ -104,6 +112,7 @@
                 <attribute attribute-id="kount360WebhooksEnabled"/>
                 <attribute attribute-id="kount360WebhookPublicKey"/>
                 <attribute attribute-id="kount360WebhookGracePeriod"/>
+                <attribute attribute-id="kount360HoldExportOnReview"/>
                 <attribute attribute-id="kount360LogPayloads"/>
             </attribute-group>
         </group-definitions>

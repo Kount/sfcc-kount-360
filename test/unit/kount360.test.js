@@ -130,6 +130,18 @@ test.describe('orderRequest', function () {
         assert.deepEqual(body.account, { id: '00012', type: 'REGISTERED', creationDateTime: '2025-01-02T03:04:05.000Z', username: 'jane@example.com' });
     });
 
+    test.it('uses the currency\'s minor unit (JPY has none, BHD has three)', function () {
+        function money(v, c) { return { available: true, currencyCode: c, getValue: function () { return v; } }; }
+        var digits = { JPY: 0, BHD: 3, USD: 2 };
+        var or = sfcc.load('scripts/kount360/orderRequest', {
+            'dw/util/Currency': { getCurrency: function (c) { return { getDefaultFractionDigits: function () { return digits[c]; } }; } }
+        });
+        assert.equal(or.minorUnits(money(1500, 'JPY')), 1500);
+        assert.equal(or.minorUnits(money(1.234, 'BHD')), 1234);
+        assert.equal(or.minorUnits(money(19.99, 'USD')), 1999);
+        assert.equal(or.minorUnits(money(59.97, 'USD'), 3), 1999, 'unit price from a line total');
+    });
+
     test.it('removes empty optional fields', function () {
         assert.deepEqual(orderRequest.compact({ a: '', b: null, c: { d: '' }, e: [], f: 0, g: false, h: ['x', ''] }), { f: 0, g: false, h: ['x'] });
     });
@@ -362,5 +374,57 @@ test.describe('client', function () {
         load(true).sendOrder(BODY, {});
         assert.equal(sfcc.logged('orders.request-body').length, 1);
         assert.equal(sfcc.logged('orders.response-body').length, 1);
+    });
+});
+
+test.describe('checkoutHelpers extension (export hold)', function () {
+    var exportSet;
+    var prefs;
+
+    function load(baseResult) {
+        return sfcc.load('scripts/checkout/checkoutHelpers', {
+            superModule: { placeOrder: function () { return baseResult; }, sendConfirmationEmail: 'base-fn' },
+            'dw/order/Order': { EXPORT_STATUS_NOTEXPORTED: 0 },
+            '*/cartridge/scripts/kount360/config': {
+                isEnabled: function () { return prefs.enabled; },
+                isHoldExportOnReview: function () { return prefs.hold; }
+            }
+        });
+    }
+
+    function order() {
+        return { orderNo: '1', custom: { kount360Status: 'REVIEW' }, setExportStatus: function (v) { exportSet.push(v); } };
+    }
+
+    test.beforeEach(function () { exportSet = []; prefs = { enabled: true, hold: true }; });
+
+    test.it('keeps every other SFRA helper', function () {
+        assert.equal(load({ error: false }).sendConfirmationEmail, 'base-fn');
+    });
+
+    test.it('holds export for flagged orders only', function () {
+        var helpers = load({ error: false });
+        helpers.placeOrder(order(), { status: 'flag' });
+        assert.deepEqual(exportSet, [0]);
+        assert.equal(sfcc.logged('checkout.export-held').length, 1);
+        helpers.placeOrder(order(), { status: 'success' });
+        assert.deepEqual(exportSet, [0]);
+    });
+
+    test.it('does nothing when placing failed, the setting is off, or Kount is off', function () {
+        load({ error: true }).placeOrder(order(), { status: 'flag' });
+        prefs.hold = false;
+        load({ error: false }).placeOrder(order(), { status: 'flag' });
+        prefs.hold = true;
+        prefs.enabled = false;
+        load({ error: false }).placeOrder(order(), { status: 'flag' });
+        assert.deepEqual(exportSet, []);
+    });
+});
+
+test.describe('resources', function () {
+    test.it('defines the shopper message for Error-ErrorCode?err=kount360', function () {
+        var text = require('fs').readFileSync(sfcc.CARTRIDGE + '/cartridge/templates/resources/error.properties', 'utf8');
+        assert.match(text, /^message\.error\.kount360=.+/m);
     });
 });

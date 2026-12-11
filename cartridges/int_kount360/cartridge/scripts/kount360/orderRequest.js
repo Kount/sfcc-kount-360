@@ -38,14 +38,34 @@ function alnum(value) {
 }
 
 /**
+ * Lowest-unit factor for a currency: 100 for USD/EUR, 1 for JPY/KRW, 1000 for
+ * BHD/KWD. Falls back to 100 when the currency is unknown.
+ * @param {string} currencyCode - ISO 4217 code
+ * @returns {number} factor
+ */
+function unitFactor(currencyCode) {
+    var digits = 2;
+    try {
+        var currency = currencyCode ? require('dw/util/Currency').getCurrency(currencyCode) : null;
+        if (currency && currency.getDefaultFractionDigits() >= 0) {
+            digits = currency.getDefaultFractionDigits();
+        }
+    } catch (e) {
+        digits = 2;
+    }
+    return Math.pow(10, digits);
+}
+
+/**
  * @param {dw.value.Money} money - money value
+ * @param {number} divisor - divide by this (unit price from a line total); default 1
  * @returns {number|null} integer amount in the lowest currency unit
  */
-function minorUnits(money) {
+function minorUnits(money, divisor) {
     if (!money || !money.available) {
         return null;
     }
-    return Math.round(money.getValue() * 100);
+    return Math.round((money.getValue() * unitFactor(money.currencyCode)) / (divisor || 1));
 }
 
 /**
@@ -175,7 +195,7 @@ function buildItems(order) {
             name: pli.productName,
             description: pli.lineItemText,
             quantity: qty,
-            price: price && price.available ? Math.round((price.getValue() * 100) / qty) : null,
+            price: minorUnits(price, qty),
             category: product && product.primaryCategory ? product.primaryCategory.ID : null,
             brand: product ? product.brand : null,
             upc: product ? product.UPC : null
@@ -301,5 +321,6 @@ module.exports = {
     build: build,
     compact: compact,
     shippingMethodType: shippingMethodType,
+    minorUnits: minorUnits,
     buildPayment: buildPayment
 };

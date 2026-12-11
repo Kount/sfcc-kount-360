@@ -65,6 +65,13 @@ function toMs(value) {
 }
 
 /**
+ * @returns {boolean} true when orders under review must not be exported
+ */
+function holdExport() {
+    return require('*/cartridge/scripts/kount360/config').isHoldExportOnReview();
+}
+
+/**
  * @param {dw.order.Order} order - order
  * @param {string} decision - APPROVE, DECLINE or REVIEW
  * @param {Object} event - webhook event
@@ -86,11 +93,20 @@ function applyStatusChange(order, decision, event) {
 
         if (decision === 'APPROVE' && (status === Order.ORDER_STATUS_NEW || status === Order.ORDER_STATUS_OPEN)) {
             order.setConfirmationStatus(Order.CONFIRMATION_STATUS_CONFIRMED);
-            order.setExportStatus(Order.EXPORT_STATUS_READY);
-            action = 'confirmed';
+            // release an order held by the cartridge; never re-export one that was already exported
+            if (order.exportStatus && order.exportStatus.value === Order.EXPORT_STATUS_NOTEXPORTED) {
+                order.setExportStatus(Order.EXPORT_STATUS_READY);
+                action = 'confirmed-export-ready';
+            } else {
+                action = 'confirmed';
+            }
         } else if (decision === 'REVIEW') {
             order.setConfirmationStatus(Order.CONFIRMATION_STATUS_NOTCONFIRMED);
             action = 'not-confirmed';
+            if (holdExport() && order.exportStatus && order.exportStatus.value === Order.EXPORT_STATUS_READY) {
+                order.setExportStatus(Order.EXPORT_STATUS_NOTEXPORTED);
+                action = 'not-confirmed-export-held';
+            }
         }
     });
 

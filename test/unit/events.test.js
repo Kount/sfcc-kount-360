@@ -11,6 +11,8 @@ var ORDER = {
     ORDER_STATUS_CANCELLED: 6,
     CONFIRMATION_STATUS_CONFIRMED: 2,
     CONFIRMATION_STATUS_NOTCONFIRMED: 0,
+    EXPORT_STATUS_NOTEXPORTED: 0,
+    EXPORT_STATUS_EXPORTED: 1,
     EXPORT_STATUS_READY: 2
 };
 
@@ -18,21 +20,25 @@ test.describe('webhook events', function () {
     var orders;
     var mgrCalls;
 
-    function makeOrder(status) {
+    function makeOrder(status, exportStatus) {
         return {
             status: { value: status, displayValue: 'S' + status },
+            exportStatus: { value: exportStatus === undefined ? ORDER.EXPORT_STATUS_NOTEXPORTED : exportStatus },
             confirmationStatus: { displayValue: 'C' },
             custom: {},
             notes: [],
             confirmation: null,
             addNote: function (s, t) { this.notes.push(t); },
             setConfirmationStatus: function (v) { this.confirmation = v; },
-            setExportStatus: function (v) { this.export = v; }
+            setExportStatus: function (v) { this.export = v; this.exportStatus = { value: v }; }
         };
     }
 
+    var hold;
+
     function load() {
         return sfcc.load('scripts/kount360/events', {
+            '*/cartridge/scripts/kount360/config': { isHoldExportOnReview: function () { return hold; } },
             'dw/order/Order': ORDER,
             'dw/order/OrderMgr': {
                 getOrder: function (no) { return orders[no] || null; },
@@ -46,7 +52,24 @@ test.describe('webhook events', function () {
         return Object.assign({ id: 'e1', eventType: 'Order.StatusChange', merchantOrderId: '1', oldValue: 'REVIEW', newValue: 'APPROVE', eventDate: '2026-12-10T10:00:00Z' }, overrides);
     }
 
-    test.beforeEach(function () { orders = {}; mgrCalls = []; });
+    test.beforeEach(function () { orders = {}; mgrCalls = []; hold = true; });
+
+    test.it('releases a held order for export on APPROVE, but never re-exports', function () {
+        orders['1'] = makeOrder(ORDER.ORDER_STATUS_NEW, ORDER.EXPORT_STATUS_EXPORTED);
+        load().processEvent(event());
+        assert.equal(orders['1'].export, undefined, 'already exported: export status untouched');
+        assert.equal(orders['1'].confirmation, ORDER.CONFIRMATION_STATUS_CONFIRMED);
+    });
+
+    test.it('holds export when an order goes back to review, unless the setting is off', function () {
+        orders['1'] = makeOrder(ORDER.ORDER_STATUS_NEW, ORDER.EXPORT_STATUS_READY);
+        load().processEvent(event({ newValue: 'HOLD' }));
+        assert.equal(orders['1'].export, ORDER.EXPORT_STATUS_NOTEXPORTED);
+        hold = false;
+        orders['2'] = makeOrder(ORDER.ORDER_STATUS_NEW, ORDER.EXPORT_STATUS_READY);
+        load().processEvent(event({ id: 'e2', merchantOrderId: '2', newValue: 'REVIEW' }));
+        assert.equal(orders['2'].export, undefined);
+    });
 
     test.it('confirms a flagged order on APPROVE', function () {
         orders['1'] = makeOrder(ORDER.ORDER_STATUS_NEW);
@@ -57,7 +80,7 @@ test.describe('webhook events', function () {
         assert.equal(orders['1'].custom.kount360Status, 'APPROVED');
         assert.equal(orders['1'].custom.kount360WebhookEventIds, 'e1');
         assert.equal(orders['1'].custom.kount360LastEventDate.toISOString(), '2026-12-10T10:00:00.000Z');
-        assert.match(sfcc.logged('events.applied')[0].line, /eventId=e1 merchantOrderId=1 .*action=confirmed/);
+        assert.match(sfcc.logged('events.applied')[0].line, /eventId=e1 merchantOrderId=1 .*action=confirmed-export-ready/);
     });
 
     test.it('cancels a placed order on DECLINE and fails a created one', function () {

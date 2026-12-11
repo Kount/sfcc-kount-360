@@ -109,7 +109,7 @@ During the run the suite uploads its own webhook signing key (generated per run)
 | `OCAPI ... HTTP 403` | API client lacks OCAPI permissions on this sandbox (Environments, step 3) |
 | `Kount360Dev-DumpOrders-... failed` | `kount360_devtools` not deployed or its job not imported: step 2 with `--with-devtools` / `--devtools` |
 | `PlaceOrder did not return JSON` | Script error on the server. Check `scripts/sfcc.sh logs error`. The SFCC engine rejects some valid JavaScript (see Coding rules) |
-| `Product-Variation returned no product id` | Search index or demo data missing: `scripts/sfcc.sh job sfcc-search-index-product-full-update '{"site_scope":{"named_sites":["RefArchGlobal"]}}'` |
+| `Product-Variation returned no product id` | Search index or demo data missing: `scripts/sfcc.sh job sfcc-search-index-product-full-update '{"site_scope":["RefArchGlobal"]}'` |
 | `has no kount360DeviceId` | Collector did not run (Chrome missing or blocked), or client ID mismatch |
 | `log line missing` | Custom Log Settings: `kount360` must be INFO. Logs can lag a few seconds; the test waits 90 s |
 
@@ -152,7 +152,8 @@ Kount 360 webhook URL for zzgw-001 (set in the Kount 360 sandbox portal):
 Use a shared team account, not a personal one, so access does not end when a person leaves (planned: `tpa.idf@equifax.com`). In Account Manager (https://account.demandware.com), as an Account Administrator:
 
 1. User: roles **Business Manager Administrator** (filter: the sandboxes, for example `zzgw_001`, `zzgw_003`) and **Sandbox API User** (filter: realm `zzgw`). Add **Account Administrator** and **API Administrator** to at least two people.
-2. API client (API Client > Add): name it for the team (for example `kount-sfcc-tpa`), auth method `client_secret_basic`, default scopes, and under **Roles** add **Sandbox API User** with tenant filter `zzgw` (realm). That role is what lets `scripts/sandbox.sh` start, stop and create sandboxes; without it the sandbox API returns `roles: []` and an empty list. Save the secret in the Keychain (Local setup).
+2. API client (API Client > Add): name it for the team (for example `kount-sfcc-tpa`), auth method `client_secret_basic`, default scopes, and under **Roles** add **Sandbox API User** with tenant filter `zzgw` (realm). That role is what lets `scripts/sandbox.sh` start, stop and create sandboxes; without it the sandbox API returns `roles: []` and an empty list.
+   Also set **Default Scopes** (OpenID Connect section) to `mail roles tenantFilter`, one per line. Without `roles` and `tenantFilter` the token carries no roles, so the sandbox API returns `roles: []` and an empty list even when the role is assigned. Verified 2026-12-10: after adding them, `sandbox.sh check` reports `CCDX_SBX_USER` and the visible sandboxes. The role filter can list sandbox hosts (`zzgw-001.dx.commercecloud.salesforce.com`); select the realm-wide `{SANDBOXES}.ccdx.zzgw.demandware.net` entry too if the client must see sandboxes created later. Save the secret in the Keychain (Local setup).
 3. Check: `scripts/sandbox.sh check`.
 
 ### 2. Start, stop, status (scripted)
@@ -168,14 +169,32 @@ Without the role, use Control Center (https://controlcenter.commercecloud.salesf
 
 ### 3. A brand new store
 
-Scripted (needs the Sandbox API User role on the API client):
+One command (needs the Sandbox API User role and scopes from step 1, Nexus access, `gh` login, and the Kount 360 API key in the Keychain):
+
+```bash
+scripts/new-store.sh                  # new sandbox that expires in 48 hours, SFRA + demo data + int_kount360 + styled storefront
+scripts/new-store.sh --ttl 24 --e2e   # shorter life, and run the e2e suite at the end
+```
+
+It creates the sandbox (retrying failed creates), runs `provision-store.sh --assets --configure` on it, prints the host and URLs, and deletes the sandbox if provisioning fails (`--keep-on-failure` to keep it). The ODS API removes the sandbox when its TTL ends, so there is nothing to clean up. Takes 30 to 60 minutes. Still manual: Custom Log Settings (`kount360` = INFO) and the Kount 360 portal webhook.
+
+What we learned about the ODS API (2026-12-10):
+
+- `settings` on create must contain both `ocapi` and `webdav`, each non-empty (HTTP 400 otherwise). Permissions can only be set at creation: there is no endpoint to add them later (PUT/POST/PATCH on the sandbox or `/settings` ignore or reject them). A sandbox created without them is unusable to this client.
+- Creation fails now and then for no stated reason (`state=failed`, no message), both after about 40 s and about 5 minutes. A retry with the same request worked. `new-store.sh` deletes the failed sandbox and retries up to 3 times.
+- A new sandbox reports `started` a few minutes before OCAPI answers; `provision-store.sh` waits for that.
+- A new sandbox has one code version, `version1`, already active. Deploy handles it.
+- `zzgw-003` was found stopped on 2026-12-10 without anyone stopping it; check `scripts/sandbox.sh list` before relying on it.
+- The realm's sandbox limit is not known (3 coexisted in testing, instance numbers 001 to 004 were used). Ask Salesforce for the quota, and delete test sandboxes you no longer need.
+
+Individual steps (needs the Sandbox API User role on the API client):
 
 ```bash
 scripts/sandbox.sh create 0                  # new sandbox in realm zzgw, no expiry; grants this client OCAPI + WebDAV
 SFCC_HOST=zzgw-00N scripts/provision-store.sh --configure
 ```
 
-`provision-store.sh` deploys stock SFRA (`SFRA_VERSION`, default v8.0.0) with `int_kount360` and `kount360_devtools` into a new code version, imports Salesforce's demo data, puts `int_kount360` first on the cartridge path of RefArch and RefArchGlobal, imports the Kount metadata, rebuilds the search index and, with `--configure`, sets the Kount 360 preferences (API key from the Keychain). It prints the webhook URL to enter in the Kount 360 portal. It runs for 20 to 40 minutes, mostly the demo-data import. SFRA's compiled client JS/CSS is not built (that needs npm), so the storefront looks unstyled; checkout and the tests work.
+`provision-store.sh` deploys stock SFRA (`SFRA_VERSION`, default v8.0.0) with `int_kount360` and `kount360_devtools` into a new code version, imports Salesforce's demo data, puts `int_kount360` first on the cartridge path of RefArch and RefArchGlobal, imports the Kount metadata, rebuilds the search index and, with `--configure`, sets the Kount 360 preferences (API key from the Keychain). It prints the webhook URL to enter in the Kount 360 portal. It runs for 20 to 40 minutes, mostly the demo-data import. By default SFRA's compiled client JS/CSS is not built, so the storefront looks unstyled; checkout and the tests work. To build them, see [Building SFRA client assets](#building-sfra-client-assets-npm-through-nexus).
 
 Manual (no Sandbox API role):
 
@@ -186,6 +205,28 @@ Manual (no Sandbox API role):
 5. `SFCC_HOST=zzgw-00N scripts/provision-store.sh --configure`
 6. Kount 360 sandbox portal > webhooks: point the webhook at the URL the script printed. Save the portal's public key in `~/.config/sfcc-kount-360/kount360-webhook-public-key.b64`, then set it with `scripts/set-preferences.sh RefArchGlobal kount360WebhookPublicKey=@file:$HOME/.config/sfcc-kount-360/kount360-webhook-public-key.b64`.
 7. Run the e2e suite with `SFCC_HOST=zzgw-00N`.
+
+### Building SFRA client assets (npm through Nexus)
+
+Stock SFRA ships without compiled client JS/CSS/fonts. Building them needs about 1,100 npm packages. On the Equifax network `registry.npmjs.org` and `pypi.org` are blocked (Netskope "WEB OSS Blocklist"), but the internal Nexus mirror works:
+
+- npm: `https://nrm.us.equifax.com/repository/efxnpm/`
+- PyPI: `https://nrm.us.equifax.com/repository/pypiregistry/simple/`
+
+Worked on SFRA 8.0.0 (2026-12-10), taking about 25 minutes of trial and error:
+
+1. In a scratch copy of the SFRA checkout (not the repo): `npm install --registry=https://nrm.us.equifax.com/repository/efxnpm/ --no-audit --no-fund --ignore-scripts`. Do not use `npm ci`: the lockfile pins versions the firewall has quarantined.
+2. The mirror sits behind a firewall that returns `403 ... Requested item is quarantined` for some versions, in practice very recent patch releases. Seen so far: `brace-expansion` 2.1.0, `qs` 6.5.5/6.5.6/6.17.2, `cli-table` up to 0.2.0, `@babel/*` 7.29.18, `electron-to-chromium` 1.5.503 to 1.5.505, `node-releases` 2.0.68/2.0.69, `schema-utils` 4.8.7, `undici` 6.29.2, `ws` 7.5.15/8.23.2, `array-includes` 3.2.1, `lru-cache` 11.6.0, `sass` 1.109.0, `allure-commandline` 2.46.2. The list changes over time.
+3. Fix each one by pinning the next older version that is not quarantined, in `package.json` of the scratch copy:
+   - transitive package: add to `overrides`, keyed by the dependents' **range**, not the exact version. `"qs@>=6.0.0": "6.17.1"` works; `"qs@6.17.2": "6.17.1"` is silently ignored and the install fails on the same file forever.
+   - direct dependency (`sass`, `allure-commandline`): change its version in `devDependencies`. An override on a direct dependency fails with `EOVERRIDE`.
+   - delete `package-lock.json` first so old pins do not win.
+   - for a package whose older versions are all quarantined (`cli-table`), pick a newer one in the same line (`0.3.11`).
+4. `npm run compile:js && npm run compile:scss && npm run compile:fonts` (about 1 minute, about 17 MB under `cartridges/app_storefront_base/cartridge/static`).
+5. Deploy `app_storefront_base` again into the code version, for example `scripts/deploy.sh --code-version sfra_8_0_0_k360 <scratch>/cartridges/app_storefront_base`. Deploy replaces the cartridge folder, so the static files must be in the upload. Check `.../static/default/css/global.css` returns 200 over WebDAV.
+6. The build is not the exact SFRA lockfile (older patch versions). Fine for a test sandbox; never commit that lockfile or ship it as a build.
+
+Verified on zzgw-001: assets served, `Home-Show` 200, scripted checkout order placed. Not yet checked in a browser.
 
 ### Other helpers
 

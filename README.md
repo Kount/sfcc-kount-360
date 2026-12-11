@@ -11,9 +11,9 @@
   | Kount 360 decision | Order in SFCC |
   |---|---|
   | APPROVE | Placed, confirmed, ready for export |
-  | REVIEW | Placed, confirmation status Not Confirmed (hold fulfilment until reviewed) |
+  | REVIEW | Placed, confirmation status Not Confirmed, export status Not Exported until approved |
   | DECLINE | Failed; the shopper sees the checkout error page |
-  | Kount 360 unreachable | Placed and Not Confirmed (default), or placed normally when "Place Orders When Kount 360 Is Unavailable" is on |
+  | Kount 360 unreachable | Placed, Not Confirmed and Not Exported (default), or placed normally when "Place Orders When Kount 360 Is Unavailable" is on |
 
 - Reports refused payments to Kount 360 without a risk inquiry.
 - Receives Kount 360 webhooks (`Order.StatusChange`) when an analyst approves or declines an order in the Kount 360 portal. A job applies them: approve confirms the order, decline cancels it, hold puts it back in review. Webhooks are signature-checked, de-duplicated and applied in order.
@@ -44,12 +44,19 @@ Download `sfcc-kount-360-<version>.zip` from [Releases](https://github.com/Kount
    | Enable Webhooks | On |
    | Webhook Public Key | From the Kount 360 portal webhook settings |
    | Webhook Grace Period (seconds) | 300 |
+   | Hold Export of Orders in Review | On (recommended): orders under review are not exported to your OMS until approved |
    | Log Request and Response Bodies | Off (troubleshooting only) |
 
 5. **Webhook.** In the Kount 360 portal, set the webhook URL to
    `https://<your storefront host>/on/demandware.store/Sites-<siteId>-Site/<locale>/Kount360-Webhook`
 6. **Webhook job.** The import creates job `Kount360PF-ProcessWebhookQueue-<siteId>`, running every 5 minutes. Check it is enabled in Administration > Operations > Jobs.
 7. **Logging.** In Administration > Operations > Custom Log Settings, set log category `kount360` to INFO.
+
+Notes:
+- The cartridge extends SFRA's `checkoutHelpers.placeOrder` (through `module.superModule`) to hold export. If another cartridge also overrides `checkoutHelpers.js`, keep `int_kount360` to the left of it or merge the change.
+- The shopper message for a declined order is `message.error.kount360` in `templates/resources/error.properties`; override it in your own cartridge.
+- If your storefront sends a Content Security Policy, allow `https://ssl.kaptcha.com` (production) and `https://tst.kaptcha.com` (sandbox) for scripts and connections.
+- Webhook decisions are applied by the job, so they show on the order up to 5 minutes after the analyst acts.
 
 ## Logs and troubleshooting
 

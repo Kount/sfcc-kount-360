@@ -23,5 +23,11 @@ the legacy Command cartridges.
   a queue, and job `Kount360PF-ProcessWebhookQueue-<site>` running every 5 minutes.
 - Webhook events de-duplicated by event ID and applied in event-date order; failing
   queue records retried up to `MaxAttempts` (default 10), then parked.
+- Orders placed for review (REVIEW, or Kount 360 unavailable while fail-closed) are held
+  from export (Not Exported) until Kount 360 approves them; preference
+  `kount360HoldExportOnReview` (default on). A webhook approval never re-exports an
+  order that was already exported.
+- Shopper message for declined orders (`message.error.kount360` in `error.properties`).
+- Amounts use the currency's minor unit (JPY 0 decimals, BHD 3 decimals).
 - Structured key=value logging in `custom-kount360-*.log` with cartridge version and site
   on every line; optional masked request/response body logging.

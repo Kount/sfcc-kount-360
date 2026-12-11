@@ -112,7 +112,17 @@ function getWebhookGracePeriod() {
 }
 
 /**
- * Log full (PII-containing) Orders API request and response bodies at INFO.
+ * Keep orders placed for review (REVIEW, or Kount unavailable with fail-closed)
+ * out of order export until they are approved. Default on.
+ * @returns {boolean} true to hold export
+ */
+function isHoldExportOnReview() {
+    var value = pref('kount360HoldExportOnReview');
+    return value === null || value === undefined ? true : !!value;
+}
+
+/**
+ * Log masked Orders API request and response bodies at INFO.
  * For troubleshooting on sandboxes only; keep off in production.
  * @returns {boolean} true when payload logging is on
  */
@@ -135,7 +145,8 @@ function summary() {
         webhooksEnabled: isWebhooksEnabled(),
         webhookPublicKeySet: !!getWebhookPublicKey(),
         webhookGraceSeconds: getWebhookGracePeriod(),
-        logPayloads: isLogPayloads()
+        logPayloads: isLogPayloads(),
+        holdExportOnReview: isHoldExportOnReview()
     };
 }
 
@@ -165,6 +176,7 @@ module.exports = {
     getWebhookPublicKey: getWebhookPublicKey,
     getWebhookGracePeriod: getWebhookGracePeriod,
     isLogPayloads: isLogPayloads,
+    isHoldExportOnReview: isHoldExportOnReview,
     summary: summary,
     problems: problems
 };

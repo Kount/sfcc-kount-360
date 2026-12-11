@@ -20,10 +20,15 @@ set -o pipefail
 # Local settings (not in git): ~/.config/sfcc-kount-360/env, KEY=value lines.
 K360_ENV_FILE="${K360_ENV_FILE:-$HOME/.config/sfcc-kount-360/env}"
 if [ -f "$K360_ENV_FILE" ]; then
-    set -a
-    # shellcheck disable=SC1090
-    source "$K360_ENV_FILE"
-    set +a
+    # values already in the environment win over the file
+    while IFS='=' read -r key value; do
+        key="${key#export }"
+        case "$key" in ''|\#*) continue ;; esac
+        if [ -z "${!key}" ]; then
+            value="${value%\"}"; value="${value#\"}"; value="${value%\'}"; value="${value#\'}"
+            export "$key=$value"
+        fi
+    done < "$K360_ENV_FILE"
 fi
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -117,7 +122,7 @@ print("" if d is None else d)' "$1"
 # run_job JOB_ID [JSON]  -> starts a job and waits; prints "<status> <exit code> <message>"
 run_job() {
     local job=$1 body=${2:-'{}'} id status i
-    id="$(ocapi POST "/jobs/$job/executions" "$body" | json_get id)" || return 1
+    id="$(ocapi POST "/jobs/$job/executions" "$body" | json_get id 2>/dev/null)" || return 1
     [ -n "$id" ] || { log "job $job did not start"; return 1; }
     log "job $job execution $id started"
     for i in $(seq 1 "${JOB_POLLS:-120}"); do

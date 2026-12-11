@@ -48,6 +48,13 @@ var defaults = {
     'dw/system/Transaction': { wrap: function (fn) { return fn(); } }
 };
 
+// SFCC's module.superModule: the same module from the next cartridge on the
+// path. Tests provide it as the stub named 'superModule'.
+Object.defineProperty(Module.prototype, 'superModule', {
+    configurable: true,
+    get: function () { return stubs.superModule; }
+});
+
 Module._load = function (request, parent, isMain) {
     if (Object.prototype.hasOwnProperty.call(stubs, request)) {
         return stubs[request];

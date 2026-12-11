@@ -46,7 +46,7 @@
           "write_attributes": "(**)"
         },
         {
-          "resource_id": "/site_preferences/preference_groups/*/*",
+          "resource_id": "/sites/*/site_preferences/preference_groups/*/*",
           "methods": [
             "get",
             "patch"

@@ -10,6 +10,9 @@
 #   scripts/sandbox.sh restart [host]
 #   scripts/sandbox.sh create  [ttlHours]    # new sandbox in $SFCC_REALM with OCAPI/WebDAV access for this client
 #   scripts/sandbox.sh delete  <host>        # asks for confirmation unless FORCE=1
+#   scripts/sandbox.sh schedule <host> [HH:MM] [start HH:MM]
+#                                            # stop every day at HH:MM UTC (default 02:00), optional daily start
+#   scripts/sandbox.sh unschedule <host>     # remove start and stop schedules
 #
 # Needs the "Sandbox API User" role on the API client (Account Manager > API
 # Client > Roles, tenant filter = the realm). Without it every call returns
@@ -57,8 +60,9 @@ for s in (d if isinstance(d,list) else [d]):
 wait_state() {
     local id=$1 want=$2 state i
     for i in $(seq 1 90); do
-        state="$(ods GET "/sandboxes/$id" | json_get data.state)"
-        log "sandbox $id state=$state (waiting for $want)"
+        # right after create the API can answer 404 for a few seconds
+        state="$(ods GET "/sandboxes/$id" 2>/dev/null | json_get data.state 2>/dev/null)"
+        log "sandbox $id state=${state:-unknown} (waiting for $want)"
         [ "$state" = "$want" ] && return 0
         case "$state" in failed|deleted) die "sandbox $id is $state" ;; esac
         sleep 20
@@ -128,7 +132,26 @@ EOF
         fi
         ods DELETE "/sandboxes/$id" > /dev/null && log "delete requested for $2"
         ;;
+    schedule|unschedule)
+        [ -n "$2" ] || die "usage: $0 $cmd <host> [HH:MM] [start HH:MM]"
+        id="$(sandbox_id "$2")"; [ -n "$id" ] || die "sandbox $2 not found"
+        if [ "$cmd" = schedule ]; then
+            body="$(python3 -c '
+import json, sys
+days = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]
+out = {"stopScheduler": {"weekdays": days, "time": sys.argv[1] + ":00Z"}}
+if len(sys.argv) > 3 and sys.argv[2] == "start":
+    out["startScheduler"] = {"weekdays": days, "time": sys.argv[3] + ":00Z"}
+print(json.dumps(out))' "${3:-02:00}" "$4" "$5")"
+        else
+            body='{"stopScheduler":null,"startScheduler":null}'
+        fi
+        ods PATCH "/sandboxes/$id" "$body" \
+            | python3 -c 'import json,sys;d=json.load(sys.stdin)["data"];print("start:", d.get("startScheduler"));print("stop: ", d.get("stopScheduler"))' \
+            || die "$cmd failed"
+        log "$cmd $2 done"
+        ;;
     *)
-        sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
         ;;
 esac
