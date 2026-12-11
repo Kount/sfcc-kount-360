@@ -16,7 +16,7 @@
   | Kount 360 unreachable | Placed, Not Confirmed and Not Exported (default), or placed normally when "Place Orders When Kount 360 Is Unavailable" is on |
 
 - Reports refused payments to Kount 360 without a risk inquiry.
-- Receives Kount 360 webhooks (`Order.StatusChange`) when an analyst approves or declines an order in the Kount 360 portal. A job applies them: approve confirms the order, decline cancels it, hold puts it back in review. Webhooks are signature-checked, de-duplicated and applied in order.
+- Receives Kount 360 webhooks (`Order.Update`, recommended, same as Kount's Shopify, BigCommerce and WooCommerce apps; `Order.StatusChange` also accepted) when an analyst approves or declines an order in the Kount 360 portal. A job applies them: approve confirms the order, decline cancels it, hold puts it back in review. Webhooks are signature-checked, de-duplicated and applied in order.
 - Stores the Kount 360 order ID, decision, Omniscore, reason code, policies and device ID on the order and adds an order note.
 
 ## Requirements
@@ -47,7 +47,7 @@ Download `sfcc-kount-360-<version>.zip` from [Releases](https://github.com/Kount
    | Hold Export of Orders in Review | On (recommended): orders under review are not exported to your OMS until approved |
    | Log Request and Response Bodies | Off (troubleshooting only) |
 
-5. **Webhook.** In the Kount 360 portal, set the webhook URL to
+5. **Webhook.** In the Kount 360 portal, create a webhook for event type **Order.Update** with the URL
    `https://<your storefront host>/on/demandware.store/Sites-<siteId>-Site/<locale>/Kount360-Webhook`
 6. **Webhook job.** The import creates job `Kount360PF-ProcessWebhookQueue-<siteId>`, running every 5 minutes. Check it is enabled in Administration > Operations > Jobs.
 7. **Logging.** In Administration > Operations > Custom Log Settings, set log category `kount360` to INFO.

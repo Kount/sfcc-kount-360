@@ -367,6 +367,7 @@ func TestDisabled(t *testing.T) {
 func TestWebhooks(t *testing.T) {
 	create := []struct{ name, prefix string }{
 		{"r-to-a", "review"}, {"r-to-d", "review"}, {"a-to-d", "approve"}, {"hold", "approve"}, {"off", "approve"},
+		{"upd-r-to-a", "review"}, {"upd-final", "approve"},
 	}
 	emails := map[string]string{}
 	for _, c := range create {
@@ -413,6 +414,20 @@ func TestWebhooks(t *testing.T) {
 	send("approve-to-decline", ev("a-to-d", "APPROVE", "DECLINE"), sendOpts{}, 200)
 	send("approve-to-hold", ev("hold", "APPROVE", "HOLD"), sendOpts{}, 200)
 	send("redelivered-before-job", approve, sendOpts{}, 200)
+	// Order.Update (Shopify-style): applied for REVIEW->APPROVE, ignored when the old decision was final
+	for _, u := range []struct {
+		label string
+		ev    OrderUpdate
+	}{
+		{"order-update-review-to-approve", orderUpdate(cfg, no["upd-r-to-a"].OrderNo, no["upd-r-to-a"].str("kount360OrderId"), "REVIEW", "APPROVE")},
+		{"order-update-from-final", orderUpdate(cfg, no["upd-final"].OrderNo, no["upd-final"].str("kount360OrderId"), "APPROVE", "DECLINE")},
+	} {
+		code, err := signer.sendRaw(cfg, u.ev)
+		logf(t, "webhook %s: order=%s -> HTTP %d", u.label, u.ev.MerchantOrderID, code)
+		if err != nil || code != 200 {
+			t.Errorf("webhook %s: HTTP %d %v", u.label, code, err)
+		}
+	}
 
 	if _, err := sf.runJob("Kount360PF-ProcessWebhookQueue-"+cfg.Site, nil); err != nil {
 		t.Fatalf("webhook queue job: %v", err)
@@ -449,6 +464,10 @@ func TestWebhooks(t *testing.T) {
 	checkOrder(t, "approve->decline", o, ok, expect{"CANCELLED", "", "DECLINED", true, false, ""})
 	o, ok = got("hold")
 	checkOrder(t, "approve->hold", o, ok, expect{"NEW", "NOTCONFIRMED", "REVIEW", true, false, "NOTEXPORTED"})
+	o, ok = got("upd-r-to-a")
+	checkOrder(t, "Order.Update review->approve", o, ok, expect{"NEW", "CONFIRMED", "APPROVED", true, false, "EXPORTREADY"})
+	o, ok = got("upd-final")
+	checkOrder(t, "Order.Update from final APPROVE (ignored)", o, ok, expect{"NEW", "CONFIRMED", "APPROVED", true, false, "EXPORTREADY"})
 	o, ok = got("off")
 	checkOrder(t, "webhooks off", o, ok, expect{"NEW", "CONFIRMED", "APPROVED", true, false, "EXPORTREADY"})
 }

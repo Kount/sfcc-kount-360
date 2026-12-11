@@ -135,6 +135,31 @@ test.describe('webhook events', function () {
         assert.equal(ids[19], 'id24');
     });
 
+    function update(oldV, newV, overrides) {
+        var fields = [{ name: 'order.riskInquiry.decision', oldValue: oldV, newValue: newV }];
+        return Object.assign({ id: 'u1', eventType: 'Order.Update', merchantOrderId: '1', orderId: 'K1', eventDateTime: '2026-12-10T10:00:00Z', fields: fields }, overrides);
+    }
+
+    test.it('Order.Update: applies a decision change like Shopify does', function () {
+        orders['1'] = makeOrder(ORDER.ORDER_STATUS_NEW);
+        assert.equal(load().processEvent(update('REVIEW', 'APPROVE')), 'applied');
+        assert.equal(orders['1'].custom.kount360Status, 'APPROVED');
+        assert.equal(orders['1'].custom.kount360LastEventDate.toISOString(), '2026-12-10T10:00:00.000Z');
+        orders['2'] = makeOrder(ORDER.ORDER_STATUS_NEW);
+        load().processEvent(update('REVIEW', 'DECLINE', { id: 'u2', merchantOrderId: '2' }));
+        assert.deepEqual(mgrCalls, ['cancel']);
+    });
+
+    test.it('Order.Update: ignores non-decision fields, final old decisions and unspecified', function () {
+        orders['1'] = makeOrder(ORDER.ORDER_STATUS_NEW);
+        var events = load();
+        assert.equal(events.processEvent(update('REVIEW', 'APPROVE', { fields: [{ name: 'order.tags', newValue: 'x' }] })), 'ignored');
+        assert.equal(events.processEvent(update('APPROVE', 'DECLINE')), 'ignored');
+        assert.equal(events.processEvent(update('DECLINE', 'APPROVE')), 'ignored');
+        assert.equal(events.processEvent(update('REVIEW', 'GUIDANCE_UNSPECIFIED')), 'ignored');
+        assert.equal(orders['1'].notes.length, 0);
+    });
+
     test.it('reports unknown orders, statuses and event types', function () {
         var events = load();
         assert.equal(events.processEvent(event({ merchantOrderId: 'nope' })), 'unknown-order');

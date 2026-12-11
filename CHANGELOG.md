@@ -21,6 +21,9 @@ the legacy Command cartridges.
 - Device data collector on Checkout-Begin.
 - Webhook endpoint `Kount360-Webhook` with RSA-PSS signature and timestamp checks,
   a queue, and job `Kount360PF-ProcessWebhookQueue-<site>` running every 5 minutes.
+- `Order.Update` webhooks handled like Kount's hosted Shopify integration: only
+  `order.riskInquiry.decision` changes, never away from a final APPROVE/DECLINE,
+  `GUIDANCE_UNSPECIFIED` ignored. `Order.StatusChange` still accepted.
 - Webhook events de-duplicated by event ID and applied in event-date order; failing
   queue records retried up to `MaxAttempts` (default 10), then parked.
 - Orders placed for review (REVIEW, or Kount 360 unavailable while fail-closed) are held

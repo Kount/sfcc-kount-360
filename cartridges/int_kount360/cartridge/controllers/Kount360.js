@@ -25,10 +25,11 @@ server.post('Webhook', function (req, res, next) {
         eventId: event.id,
         eventType: event.eventType,
         merchantOrderId: event.merchantOrderId,
-        kountOrderId: event.kountOrderId,
+        kountOrderId: event.kountOrderId || event.orderId,
         oldValue: event.oldValue,
         newValue: event.newValue,
-        eventDate: event.eventDate,
+        fields: event.fields ? event.fields.map(function (f) { return f && f.name + ':' + f.oldValue + '->' + f.newValue; }).join(',') : null,
+        eventDate: event.eventDate || event.eventDateTime,
         bytes: body.length,
         remoteIp: req.remoteAddress
     };

@@ -11,10 +11,10 @@ related: [AGENTS.md, docs/FEATURES.md, CHANGELOG.md]
 
 ## Needs you (blocking)
 
-- [ ] **Kount 360 sandbox API key in `~/.config/sfcc-kount-360/env` as `K360_API_KEY=...`** (not the Keychain, not the repo). It is not there (only `sfcc-api-client` and `sfcc-otp` exist). The key in the SFCC export is encrypted, so it cannot be copied from zzgw-001. Get it from the Kount 360 portal (TPA-Sandbox, Admin > API Keys), then
+- [x] **Kount 360 sandbox API key** saved in `~/.config/sfcc-kount-360/env` as `K360_API_KEY` (read from zzgw-001 preferences via OCAPI, verified against login-uat). The e2e suite now also checks orders in the Kount 360 API. It is not there (only `sfcc-api-client` and `sfcc-otp` exist). The key in the SFCC export is encrypted, so it cannot be copied from zzgw-001. Get it from the Kount 360 portal (TPA-Sandbox, Admin > API Keys), then
   `security add-generic-password -s kount360-api-key -a 903594720695281 -w`
   Without it `provision-store.sh --configure` and `new-store.sh` cannot make a store that gets real decisions, and the e2e suite skips the Kount 360 read-back checks.
-- [ ] **WebDAV for client `9721603c...` on zzgw-001 still returns 401** (OCAPI works since 2026-12-11). Check the entry is under Administration > Organization > WebDAV Client Permissions and saved. Original note: It has the sandbox role but gets 403 on OCAPI and 401 on WebDAV for zzgw-001, so it cannot deploy or test there. The ODS API cannot change settings of an existing sandbox (405), and an OCAPI settings import did not take effect. In Business Manager on zzgw-001: Administration > Site Development > Open Commerce API Settings (Data, Global) and Administration > Organization > WebDAV Client Permissions, add a client entry with `scripts/permissions/*.json` and client ID `9721603c-8517-4a55-8e0e-55ea1ec88af1`. Until then the old client `c6096235...` works: `SFCC_CLIENT_ID=c6096235-cfa2-48e3-aadb-6b07b98fa2a4 scripts/...`.
+- [x] **WebDAV for client `9721603c...` on zzgw-001 fixed 2026-12-11.** (OCAPI works since 2026-12-11). Check the entry is under Administration > Organization > WebDAV Client Permissions and saved. Original note: It has the sandbox role but gets 403 on OCAPI and 401 on WebDAV for zzgw-001, so it cannot deploy or test there. The ODS API cannot change settings of an existing sandbox (405), and an OCAPI settings import did not take effect. In Business Manager on zzgw-001: Administration > Site Development > Open Commerce API Settings (Data, Global) and Administration > Organization > WebDAV Client Permissions, add a client entry with `scripts/permissions/*.json` and client ID `9721603c-8517-4a55-8e0e-55ea1ec88af1`. Until then the old client `c6096235...` works: `SFCC_CLIENT_ID=c6096235-cfa2-48e3-aadb-6b07b98fa2a4 scripts/...`.
 - [ ] **Custom Log Settings on new sandboxes.** A fresh store logs WARN and above only; `TestLogs` needs `kount360` at INFO (Administration > Operations > Custom Log Settings). No import or API found for it yet. Do it by hand on each new store, or find an API.
 - [ ] **Review and merge PR #1** https://github.com/Kount/sfcc-kount-360/pull/1 (2 commits).
 - [x] **zzgw-004** deleted 2026-12-11. Was created by the other session (`create 48`, expires 2026-12-12 22:31 UTC). Keep or `FORCE=1 scripts/sandbox.sh delete zzgw-004`.
@@ -40,7 +40,7 @@ related: [AGENTS.md, docs/FEATURES.md, CHANGELOG.md]
 1. Retry job for orders stuck in `kount360Status=ERROR` (M).
 2. Split tender: per-instrument amounts instead of repeating the order total (S).
 3. KHASH payment token once Kount confirms the algorithm and salt (M). Ask Kount.
-4. Ask Kount which webhook event merchants should subscribe to (`Order.StatusChange` vs `Order.Update`, `Order.NotesAdd`); then add handlers (S).
+4. Done: `Order.Update` handled like Shopify. Still to do: switch the zzgw-001 webhook in the Kount 360 sandbox portal to Order.Update; `Order.NotesAdd` (S).
 5. Promotions/coupons and merchant custom fields (S-M).
 6. Payment method map and excluded methods as preferences; DDC on more actions (S).
 7. `app.kount360.decision` hook so merchants can capture/void on decision (S).

@@ -176,7 +176,58 @@ function handleStatusChange(event) {
     return RESULT.APPLIED;
 }
 
+var DECISION_FIELD = 'order.riskInquiry.decision';
+var FINAL_DECISIONS = ['APPROVE', 'DECLINE'];
+
+/**
+ * Order.Update (what Kount's hosted Shopify, BigCommerce and WooCommerce
+ * integrations subscribe to): a list of changed fields. Same rules as
+ * tpa-common/pkg/ens/processor.go: only decision changes are applied, a
+ * change away from a final APPROVE/DECLINE is ignored, GUIDANCE_UNSPECIFIED
+ * is ignored.
+ * @param {Object} event - Order.Update event
+ * @returns {string} RESULT value
+ */
+function handleOrderUpdate(event) {
+    var fields = event.fields || [];
+    var change = null;
+    for (var i = 0; i < fields.length; i++) {
+        if (fields[i] && fields[i].name === DECISION_FIELD) {
+            change = fields[i];
+        }
+    }
+    var info = { eventId: event.id, merchantOrderId: event.merchantOrderId, kountOrderId: event.orderId, fields: fields.map(function (f) { return f && f.name; }).join(',') };
+    if (!change || !change.newValue) {
+        info.reason = 'no decision change';
+        log.info('events.ignored', info);
+        return RESULT.IGNORED;
+    }
+    var oldValue = String(change.oldValue || '').toUpperCase();
+    var newValue = String(change.newValue).toUpperCase();
+    info.oldValue = oldValue;
+    info.newValue = newValue;
+    if (FINAL_DECISIONS.indexOf(oldValue) !== -1) {
+        info.reason = 'old decision is final';
+        log.info('events.ignored', info);
+        return RESULT.IGNORED;
+    }
+    if (newValue === 'GUIDANCE_UNSPECIFIED') {
+        info.reason = 'new decision unspecified';
+        log.info('events.ignored', info);
+        return RESULT.IGNORED;
+    }
+    return handleStatusChange({
+        id: event.id,
+        merchantOrderId: event.merchantOrderId,
+        kountOrderId: event.orderId,
+        oldValue: oldValue,
+        newValue: newValue,
+        eventDate: event.eventDateTime
+    });
+}
+
 var handlers = {
+    'Order.Update': handleOrderUpdate,
     'Order.StatusChange': handleStatusChange
 };
 

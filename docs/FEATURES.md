@@ -104,7 +104,7 @@ Each item was checked in code. Items 1, 2, 4 and 5 were fixed on 2026-12-10 in P
     Kount 360 is confirmed (`orderRequest.js` comment). Legacy hashed the PAN and saved wallet
     cards (`sfcc_link/int_kount/cartridge/scripts/kount/kHash.js`, legacy guide step 6). Without
     it, card velocity and linking in Kount 360 rely on BIN/last4 only. See section 4.
-12. **Only `Order.StatusChange` is handled.** Everything else is logged as ignored
+12. **Fixed 2026-12-11: only `Order.StatusChange` was handled.** `Order.Update` is now handled with the same rules as tpa-common. Original finding: Everything else is logged as ignored
     (`events.js` `handlers`). The hosted TPA integrations subscribe to `Order.Update` and read
     `order.riskInquiry.decision` (`tpa-common/pkg/ens/processor.go:23`,
     `tpa-common/pkg/k360/onboard/operations.go:104`); Magento also handles `Order.NotesAdd`

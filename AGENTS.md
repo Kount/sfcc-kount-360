@@ -92,7 +92,7 @@ Environment overrides (all optional): `SFCC_HOST`, `SFCC_SITE` (RefArchGlobal), 
 | `TestCheckoutDecisions` | approve (with device data collected in headless Chrome, device matched in Kount), review, decline (order FAILED, shopper redirected with `err=kount360`) |
 | `TestOutage` | Orders service disabled: fail-closed (placed, NOT CONFIRMED, ERROR), fail-open (placed, CONFIRMED, ERROR) |
 | `TestDisabled` | Integration off: no collector, no Kount call, order placed normally even with a "decline" email |
-| `TestWebhooks` | tampered, expired and unsigned webhooks get 403; unknown event type and unknown order are ignored; REVIEW to APPROVE, REVIEW to DECLINE, APPROVE to DECLINE and APPROVE to HOLD are applied; a redelivered event (before and after the job) and an older out-of-order event do not change the order; webhooks switched off are accepted but not queued |
+| `TestWebhooks` | tampered, expired and unsigned webhooks get 403; unknown event type and unknown order are ignored; REVIEW to APPROVE, REVIEW to DECLINE, APPROVE to DECLINE and APPROVE to HOLD are applied (`Order.StatusChange`); `Order.Update` REVIEW to APPROVE is applied and a change away from a final APPROVE is ignored; a redelivered event (before and after the job) and an older out-of-order event do not change the order; webhooks switched off are accepted but not queued |
 | `TestLogs` | The cartridge wrote the expected `event=` lines for this run, with no card numbers or API keys in the log |
 
 The Kount 360 sandbox client (TPA-Sandbox, 903594720695281) decides by email: addresses starting with `review` get REVIEW, `decline` get DECLINE, anything else APPROVE. Each run uses unique emails (`<decision>.e2e<runId>.<case>@example.com`).

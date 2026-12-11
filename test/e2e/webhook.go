@@ -75,6 +75,59 @@ func statusChange(cfg Config, orderNo, kountOrderID, oldValue, newValue string) 
 	}
 }
 
+// FieldChange is one entry of an Order.Update event.
+type FieldChange struct {
+	Name     string `json:"name"`
+	OldValue string `json:"oldValue,omitempty"`
+	NewValue string `json:"newValue,omitempty"`
+}
+
+// OrderUpdate is a Kount 360 Order.Update webhook body (the event Kount's
+// hosted Shopify, BigCommerce and WooCommerce integrations use).
+type OrderUpdate struct {
+	ID              string        `json:"id"`
+	EventType       string        `json:"eventType"`
+	APIVersion      string        `json:"apiVersion"`
+	ClientID        string        `json:"clientId"`
+	MerchantOrderID string        `json:"merchantOrderId"`
+	OrderID         string        `json:"orderId"`
+	EventDateTime   string        `json:"eventDateTime"`
+	Fields          []FieldChange `json:"fields"`
+}
+
+func orderUpdate(cfg Config, orderNo, kountOrderID, oldValue, newValue string) OrderUpdate {
+	return OrderUpdate{
+		ID:              fmt.Sprintf("e2e-%s-%d", cfg.RunID, time.Now().UnixNano()),
+		EventType:       "Order.Update",
+		APIVersion:      "v1",
+		ClientID:        cfg.K360ClientID,
+		MerchantOrderID: orderNo,
+		OrderID:         kountOrderID,
+		EventDateTime:   time.Now().UTC().Format(time.RFC3339),
+		Fields:          []FieldChange{{Name: "order.riskInquiry.decision", OldValue: oldValue, NewValue: newValue}},
+	}
+}
+
+// sendRaw signs and posts any JSON body.
+func (w *webhookSigner) sendRaw(cfg Config, v any) (int, error) {
+	raw, _ := json.Marshal(v)
+	ts := time.Now().UTC().Format(time.RFC3339)
+	sig, err := w.sign(ts, string(raw))
+	if err != nil {
+		return 0, err
+	}
+	req, _ := http.NewRequest("POST", cfg.storefront()+"/Kount360-Webhook", strings.NewReader(string(raw)))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Event-Timestamp", ts)
+	req.Header.Set("X-Event-Signature", sig)
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	if err != nil {
+		return 0, err
+	}
+	resp.Body.Close()
+	return resp.StatusCode, nil
+}
+
 // sendOpts changes how a webhook is sent, to test rejections.
 type sendOpts struct {
 	timestamp string // default now
